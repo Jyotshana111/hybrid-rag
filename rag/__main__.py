@@ -110,14 +110,14 @@ def pinecone():
     )
 
 
-def build(args):
+def build(args, load_docs=chunks):
     minilm = None
     if args.minilm:
         from sentence_transformers import SentenceTransformer
 
         minilm = SentenceTransformer(MINILM_MODEL)
 
-    docs = chunks(Path(args.docs), tokenizer=minilm.tokenizer if minilm is not None else None)
+    docs = load_docs(Path(args.docs), tokenizer=minilm.tokenizer if minilm is not None else None)
     mode = "local"
     if args.live:
         mode = MINILM_MODEL if args.minilm else embedding_model()

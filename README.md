@@ -1,34 +1,112 @@
 # Hybrid RAG
 
-Hybrid search over fictional policy documents and an operations handbook, with source citations and abstention when the available evidence does not answer the question. The hosted demo uses Pinecone and Cohere. An equivalent local retrieval pipeline is available for experimentation.
+Hybrid RAG is a local document Q&A workspace for policy and operations documents. Upload a PDF, TXT, Markdown, or DOCX file, ask a question, and inspect the evidence behind the answer.
 
-## Live handbook example
+## 1. Technical problem
 
-**Question:** Which team can approve emergency access to the building after normal hours?
+Engineers answering a support ticket, diagnosing an incident, or onboarding to a service often have to search across runbooks, design notes, and operational guidance. The request may use different words than the documentation, while an error code, command flag, or service name may need an exact match. The relevant instruction can also depend on the environment or version.
 
-**Verified answer:** The Night Operations Desk is the only team authorized to approve emergency after-hours access requests. [Building Access, lines 17–19](handbook_sample/operations-handbook.md#L17-L19)
+A document Q&A system has two jobs. First, it must retrieve passages that match both the terminology and the intent of the question. Then it must produce an answer whose claims can be checked against those passages. A plausible answer based on a related runbook can send an engineer down the wrong path, especially when the documents omit a prerequisite or describe a different environment.
 
-This was a live Pinecone and Cohere run. The passage containing form `BA-908` ranked first even though the rule appears near the end of a long section. The same run also distinguished laptop loan extensions from returns and abstained on a missing badge replacement price.
+Hybrid RAG combines keyword and semantic search, reranks the evidence against the question, and verifies each accepted claim against a supporting quote. It links answers back to the source and abstains when no claim passes verification.
 
-## How the pipeline works
+## 2. Architecture
+
+```mermaid
+flowchart LR
+    A[Upload document] --> B[Extract and chunk text]
+    B --> C[Local BM25 index]
+    B --> D[MiniLM embeddings in Pinecone]
+    Q[Ask a question] --> C
+    Q --> D
+    C --> E[Reciprocal rank fusion]
+    D --> E
+    E --> F[Cohere Rerank]
+    F --> G[Qwen via Ollama]
+    G --> H[Quote and entailment checks]
+    H --> I[Answer and verified sources]
+    H --> J[Abstention]
+```
 
 1. **Chunk and index.** Ingestion splits Markdown by heading and keeps the original passage text, a stable chunk ID, and source line ranges. Hosted MiniLM ingestion further splits long sections at up to 200 MiniLM tokens, preferring paragraph breaks. BM25 indexes the same passages and preserves identifiers such as `BA-908`. MiniLM creates the dense embeddings, which the hosted path uploads to Pinecone.
 2. **Retrieve and fuse.** BM25 and dense search each return up to 20 candidates. Reciprocal rank fusion combines the two lists using their rank positions and deduplicates by chunk ID.
 3. **Rerank.** Cohere reranks the merged candidates on the hosted path. The local path uses a cross-encoder. The larger-handbook demo sends the top three passages to Ollama.
 4. **Answer and cite.** In evidence mode, Gemma selects verbatim quotes and the app checks that each quote identifies a supplied passage. In baseline mode, Qwen drafts claims with quotes and the app checks both the verbatim match and entailment. The CLI displays the source line range with each accepted answer and abstains when no evidence or claim survives.
 
-## Setup
+## 3. Technology stack
 
-Run these commands from the repository root with Python 3.13 and Ollama installed. Start Ollama before running the demo.
+| Layer | Implementation |
+| --- | --- |
+| Document workspace | FastAPI and HTML, CSS, and JavaScript |
+| Document parsing | pypdf, UTF-8 text, and python-docx |
+| PDF viewing and optional OCR | PDFium page rendering and English Apple Vision OCR on macOS |
+| Retrieval | BM25 and MiniLM embeddings in Pinecone |
+| Fusion and reranking | Reciprocal rank fusion and Cohere Rerank |
+| Generation and verification | Qwen via Ollama, exact quote matching, and a local DeBERTa NLI verifier |
+
+## 4. Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `rag_web.py`, `rag_web.html` | Document upload, chat, and citation viewers |
+| `rag/__main__.py` | Ingestion, BM25, Pinecone, and Cohere integration |
+| `rag_demo.py` | Retrieval, answer generation, and verification |
+| `rag_pdf_ocr.py` | OCR for image-only PDF pages |
+| `handbook_sample/`, `rag/docs/` | Fictional handbook and policy fixtures |
+| `rag_eval.py`, `rag_answer_eval.py`, `tests/` | Retrieval, answer, and upload checks |
+
+## 5. Setup and run
+
+From the repository root, create the environment with Python 3.13. Install Ollama, start it, and pull Qwen for the web demo. Pull Gemma for the evidence-mode CLI demos.
 
 ```sh
 python3.13 -m venv .venv-rag
 source .venv-rag/bin/activate
 python -m pip install -r rag/requirements.txt
+ollama pull qwen2.5:3b
 ollama pull gemma3:4b
 ```
 
-## Sample policy documents
+Create a Pinecone bring-your-own-vectors index with **384 dimensions** and **cosine** similarity. Export `PINECONE_API_KEY`, `PINECONE_INDEX_HOST`, and `COHERE_API_KEY` in the terminal that runs the server. If you already keep these exported variables in a local `.env`, load it with `source ./.env`. Keep that file out of Git.
+
+```sh
+python -m uvicorn rag_web:app --host 127.0.0.1 --port 8000
+```
+
+Open [the document workspace](http://127.0.0.1:8000/). Local retrieval in the CLI can run without hosted credentials.
+
+## 6. Document upload demo
+
+1. Download the fictional Cedar Grove handbook from **Try a sample document**, or use the files linked below.
+2. Select **Upload document**, choose the file, and index it.
+3. Select a sample question and click **Ask**.
+4. Open a link in **Verified sources**. PDF links start on the cited page in a viewer with page navigation. TXT and Markdown links highlight a source line. DOCX links highlight a line in the extracted paragraph text.
+
+[PDF](handbook_sample/operations-handbook.pdf) · [TXT](handbook_sample/operations-handbook.txt) · [Markdown](handbook_sample/operations-handbook.md) · [DOCX](handbook_sample/operations-handbook.docx)
+
+| Try asking | Verified result from the four-page PDF run |
+| --- | --- |
+| Which team can approve emergency access to the building after normal hours? | Night Operations Desk, page 2 |
+| Who approves requests to keep a borrowed laptop for longer? | Equipment Services, page 3 |
+| How much does a replacement employee badge cost? | `No supported answer found.` |
+
+**Summarize this document** samples up to five pages or text locations and verifies each summary claim. The OCR checkbox enables English Apple Vision OCR on macOS for pages without selectable text.
+
+## 7. API endpoints
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /` | Open the workspace |
+| `GET /api/samples/{format}` | Download a sample in `pdf`, `txt`, `md`, or `docx` format |
+| `POST /api/documents` | Upload and index a document with an optional OCR setting |
+| `POST /api/documents/{id}/ask` | Generate an answer and return verified citations |
+| `GET /api/documents/{id}/pdf` | Serve the original PDF |
+| `GET /api/documents/{id}/pdf/pages/{page}` | Browse the PDF starting at the cited page |
+| `GET /api/documents/{id}/source` | View numbered lines for a text or Word upload |
+
+## 8. CLI demos
+
+### Sample policy documents
 
 The [sample policies](rag/docs/) cover topics such as remote work, equipment, and expenses. The default ingestion directory is `rag/docs`.
 
@@ -37,7 +115,7 @@ The [sample policies](rag/docs/) cover topics such as remote work, equipment, an
 | Who must approve remote work for contractors? | Project sponsor, citing the Exceptions section of `remote-work.md`. |
 | How many days in advance must contractors submit a remote work request? | `No supported answer found.` The policy gives no submission deadline. |
 
-### Run locally
+#### Run locally
 
 ```sh
 python -m rag --state .state/rag-lesson.json ingest
@@ -48,11 +126,7 @@ python rag_demo.py --prompt-version evidence \
 
 The first answer should cite the **Exceptions** section and name the project sponsor. The second should print `No supported answer found.` Local mode requires no API keys. The first run downloads the MiniLM embedding and reranking models if they are missing from the cache.
 
-## Hosted setup
-
-The hosted path uses Pinecone for vector search, local BM25 for keyword search, and Cohere to rerank the fused candidates. Ollama runs the answer model locally in both demos. Create a bring-your-own-vectors Pinecone index with **384 dimensions** and **cosine** similarity. Set `PINECONE_API_KEY`, `PINECONE_INDEX_HOST`, and `COHERE_API_KEY` in your shell.
-
-### Run the sample policy queries with Pinecone and Cohere
+#### Run with Pinecone and Cohere
 
 ```sh
 python -m rag --state .state/rag-hosted.json ingest --live --minilm
@@ -66,17 +140,19 @@ A newly written Pinecone namespace can take time to become queryable.
 
 **Hosted smoke test — 2/2 passed.** The approval question returned the project sponsor rule and cited `remote-work.md:L13-L13`. The deadline question abstained. Evidence for a question asking how many days in advance must include an explicit day count. The smoke test covers these two questions. The 31-question benchmark used local retrieval and reranking.
 
-## Larger handbook demo
+### Larger handbook demo
 
 The [Cedar Grove Office Operations Handbook](handbook_sample/operations-handbook.md) is a separate fictional sample. Its Building Access section spans several chunks, with the emergency approval rule near the end. Equipment Loan Extensions and Equipment Returns describe similar workflows with different approvers.
 
-From the repository root, activate the environment from the local setup and keep Ollama running. Use the same Pinecone index and Cohere credentials described above. The demo uses the baseline prompt with Qwen and saves a separate handbook snapshot.
+From the repository root, activate the environment from the local setup and keep Ollama running. Use the same Pinecone index and Cohere credentials described above. The demo uses the baseline prompt with Qwen and saves a separate handbook snapshot. Use a Markdown-only staging directory to keep the equivalent TXT download out of this CLI corpus.
 
 ```sh
 source .venv-rag/bin/activate
 ollama pull qwen2.5:3b
+handbook_dir="$(mktemp -d)"
+cp handbook_sample/operations-handbook.md "$handbook_dir/"
 python -m rag --state .state/rag-handbook.json \
-  ingest --live --minilm --docs ./handbook_sample
+  ingest --live --minilm --docs "$handbook_dir"
 
 python -u rag_demo.py \
   --hosted-state .state/rag-handbook.json \
@@ -86,7 +162,7 @@ python -u rag_demo.py \
   "How much does a replacement employee badge cost?"
 ```
 
-### Sample questions
+#### Sample questions
 
 | Question | Observed result with live Pinecone and Cohere |
 | --- | --- |
@@ -94,7 +170,9 @@ python -u rag_demo.py \
 | Who approves requests to keep a borrowed laptop for longer? | Equipment Services, citing `operations-handbook.md:L23-L23` |
 | How much does a replacement employee badge cost? | `No supported answer found.` The handbook gives no replacement price. |
 
-## Local benchmark
+## 9. Evaluation
+
+### Local benchmark
 
 The benchmark used 20 fictional documents, 23 chunks, and 31 labeled questions, including 29 answerable and two unanswerable cases. Each labeled question was evaluated with four local retrieval configurations.
 
@@ -126,11 +204,20 @@ for mode in RETRIEVAL_MODES:
 PYTHON
 ```
 
-## Limitations
+### Upload and citation checks
 
-- The benchmark uses fictional policies, and several query rewrites were tuned on the same labeled questions. Performance on unfamiliar handbooks may differ.
-- Citation checks verify the quoted passage and, in baseline mode, its support for the claim. A supported claim can still leave part of the question unanswered or apply to a different group.
+With hosted credentials exported and Ollama running, run these commands from the repository root:
 
-## Credentials and generated files
+```sh
+PYTHONPATH=. python tests/check_document_formats.py
+PYTHONPATH=. python tests/check_pdf_ocr.py
+```
 
-Keep API keys in your shell environment. The Git-ignored `.state/` directory can contain source text. Pinecone receives embeddings and chunk IDs. Cohere receives the question and candidate passage text, so use documents approved for that service.
+The first command checks PDF, TXT, Markdown, and DOCX uploads, cited locations, and abstention. Run the second on macOS to cover text, scanned, and mixed PDFs. The checks write synthetic vectors to separate Pinecone namespaces.
+
+## 10. Limitations and document handling
+
+- This is a local, single-user workspace. Each upload creates a separate Pinecone namespace and a local snapshot under the Git-ignored `.state/pdf-uploads/` directory.
+- Pinecone receives embeddings and chunk IDs. Cohere receives questions and candidate passage text. Ollama generates answers locally. Use documents approved for the configured services.
+- Uploads are limited to 20 MB and PDFs to 200 pages. TXT and Markdown use UTF-8. DOCX extraction covers paragraph text, and OCR is optional and English-only on macOS.
+- The benchmark uses fictional policies, and some query rewrites were tuned on the same labeled set. Claim verification checks support in the cited passage, but a supported claim can still leave part of the question unanswered.

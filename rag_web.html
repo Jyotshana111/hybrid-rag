@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hybrid RAG · Document workspace</title>
+<script>
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+function savedTheme() {
+  try { return localStorage.getItem('hybrid-rag-theme'); } catch { return null; }
+}
+function applyTheme() {
+  document.documentElement.dataset.theme = savedTheme() || (prefersDark.matches ? 'dark' : 'light');
+}
+applyTheme();
+</script>
+<style>
+*{box-sizing:border-box} :root{color:#29223b;background:#faf7ff;font:16px system-ui;--border:#e0d7ef;--ink:#29223b;--accent:#624298;--soft:#eee4ff} body{margin:0} h1,h2,p,blockquote{margin:0} h1{font-size:1.65rem} h2{font-size:1rem} p,li{line-height:1.55} button,input,textarea{font:inherit} button{cursor:pointer} button:disabled{cursor:default;opacity:.55} a{color:var(--accent)} :focus-visible{outline:3px solid #8256c4;outline-offset:3px}
+.workspace{display:grid;grid-template-columns:250px minmax(0,1fr) 290px;min-height:100dvh} aside{padding:28px 22px} .library{display:flex;flex-direction:column;background:#e9ddfa;color:#2b2040} .library p{color:#665a77;font-size:.9rem;margin:8px 0 22px} .pipeline{margin-top:auto;padding-top:24px} .pipeline h2{border-top:1px solid #c7b5e2;padding-top:18px} .library ol{padding-left:20px;color:#49375e;font-size:.9rem} .library li{margin:.5rem 0}.sample-kit{border-top:1px solid var(--border);margin-top:24px;padding-top:18px}.sample-kit p{margin:7px 0 12px}.downloads{display:flex;flex-wrap:wrap;gap:8px 12px;margin-bottom:16px}.sample-question{width:100%;text-align:left;margin:0 0 6px;font-size:.87rem}.sample-kit small{display:block;margin-bottom:13px} .evidence{background:#f1e9fc;border-left:1px solid var(--border)} .eyebrow{font-size:.78rem;font-weight:700;color:#62478a;letter-spacing:.09em;text-transform:uppercase;margin-bottom:8px} .quiet{color:#665a77;font-size:.88rem} main{display:flex;flex-direction:column;min-width:0} header{padding:21px 30px;background:white;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:16px;align-items:center} #document{overflow-wrap:anywhere;text-align:right}
+#chat{flex:1;padding:34px clamp(18px,5vw,68px);display:flex;flex-direction:column;align-items:stretch;gap:18px} .turn{border:1px solid var(--border);background:white;padding:16px 19px;border-radius:4px 15px 15px 15px;max-width:100%;overflow-wrap:anywhere} .user{align-self:flex-end;background:var(--soft);border-radius:15px 4px 15px 15px;white-space:pre-wrap} .turn p+p{margin-top:.8rem} .composer{position:sticky;bottom:0;background:#faf7ff;padding:16px clamp(18px,5vw,68px) 25px;border-top:1px solid var(--border)} .ask-row{display:flex;gap:10px;align-items:flex-end} textarea{resize:vertical;width:100%;min-height:3rem;border:1px solid #a99abd;border-radius:8px;padding:10px;background:white;color:var(--ink)} .actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px} button{border:1px solid transparent;border-radius:8px;padding:9px 13px;font-weight:650} .primary{background:var(--accent);color:white} .secondary{background:white;border-color:var(--border);color:var(--ink)} .library .primary{background:#6e4aa4;color:#ffffff;width:100%} #status,#upload-status{margin-top:9px} #sources{display:grid;gap:10px;margin-top:16px} .source{border:1px solid var(--border);border-radius:8px;background:white;padding:12px;overflow-wrap:anywhere} blockquote{margin-top:8px;border-left:3px solid #b193dc;padding-left:9px;font-size:.86rem;line-height:1.5} dialog{border:1px solid var(--border);border-radius:16px;padding:24px;width:min(460px,calc(100% - 32px));color:var(--ink)} dialog::backdrop{background:#26183e88} dialog form{display:grid;grid-template-columns:minmax(0,1fr);gap:13px} .dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px} input[type=file]{max-width:100%}
+@media(max-width:950px){.workspace{grid-template-columns:190px minmax(0,1fr)}.evidence{grid-column:2;border-top:1px solid var(--border);border-left:0}.library{grid-row:1/3}} @media(max-width:640px){.workspace{display:block}aside{padding:18px}.library .pipeline{display:none} .library p{margin-bottom:12px} header{padding:14px 18px} #chat{min-height:220px}.composer{position:static}}
+.header-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+#theme-toggle{display:inline-flex;align-items:center;gap:8px;padding:6px 9px;white-space:nowrap;font-size:.8rem}
+.theme-track{display:block;width:34px;height:20px;border-radius:999px;background:#dfd0f3;padding:3px}
+.theme-thumb{display:block;width:14px;height:14px;border-radius:50%;background:#624298;transition:transform .15s ease}
+#theme-toggle[aria-checked=true] .theme-track{background:#b99ce3}
+#theme-toggle[aria-checked=true] .theme-thumb{transform:translateX(14px);background:#2b203a}
+@media(prefers-reduced-motion:reduce){.theme-thumb{transition:none}}
+:root[data-theme=dark]{color-scheme:dark;background:#181321;--ink:#f1e9ff;color:var(--ink);--border:#514261;--accent:#d3b8ff;--soft:#3a2b50}
+:root[data-theme=dark] .library{background:#271c38;color:var(--ink)}
+:root[data-theme=dark] .library p,:root[data-theme=dark] .library ol,:root[data-theme=dark] .eyebrow{color:#cbbbdc}
+:root[data-theme=dark] .pipeline h2{border-color:var(--border)}
+:root[data-theme=dark] .library .primary{background:var(--accent);color:#251735}
+:root[data-theme=dark] .evidence,:root[data-theme=dark] .composer{background:#21192e}
+:root[data-theme=dark] header,:root[data-theme=dark] textarea,:root[data-theme=dark] dialog,
+:root[data-theme=dark] .turn,:root[data-theme=dark] .source,:root[data-theme=dark] .secondary{background:#2b203a}
+:root[data-theme=dark] .turn.user{background:var(--soft)}
+:root[data-theme=dark] .quiet{color:#cbbbdc}
+:root[data-theme=dark] .primary{color:#251735}
+</style>
+<div class="workspace">
+  <aside class="library" aria-label="Document library">
+    <div class="eyebrow">Document workspace</div>
+    <h1>Hybrid RAG</h1>
+    <p>Ask questions about an uploaded document and follow each answer to its source.</p>
+    <button class="primary" id="open" type="button">Upload document</button>
+    <section class="pipeline" aria-labelledby="pipeline-title">
+      <h2 id="pipeline-title">RAG pipeline</h2>
+      <ol>
+        <li>Upload, extract, and chunk the document</li>
+        <li>Index chunks with BM25 and Pinecone</li>
+        <li>Ask a question and retrieve passages</li>
+        <li>Fuse rankings and rerank with Cohere</li>
+        <li>Draft the answer and verify claims against quotes</li>
+        <li>Show the answer and sources, or abstain</li>
+      </ol>
+    </section>
+  </aside>
+  <main>
+    <header><strong>Document chat</strong><div class="header-actions"><span class="quiet" id="document" role="status">No document indexed</span><button class="secondary" id="theme-toggle" type="button" role="switch" aria-label="Dark mode" aria-checked="false"><span aria-hidden="true">Light</span><span class="theme-track" aria-hidden="true"><span class="theme-thumb"></span></span><span aria-hidden="true">Dark</span></button></div></header>
+    <section id="chat" aria-label="Conversation" role="log"><div class="turn">Upload a PDF, TXT, Markdown, or DOCX file to start.</div></section>
+    <section class="composer" aria-label="Ask about the document">
+      <div class="actions"><button id="overview" class="secondary" type="button" disabled>Summarize this document</button></div>
+      <form id="ask"><div class="ask-row">
+        <textarea id="question" aria-label="Question about the document" placeholder="Ask a question about your document…" rows="2" required disabled></textarea>
+        <button id="send" class="primary" disabled>Ask</button>
+      </div></form>
+      <p class="quiet" id="status" role="status"></p>
+    </section>
+  </main>
+  <aside class="evidence" aria-labelledby="evidence-title">
+    <h2 id="evidence-title">Verified sources</h2>
+    <p class="quiet" id="evidence-status">Quotes from the latest answer appear here.</p>
+    <div id="sources"></div>
+    <section class="sample-kit" aria-labelledby="sample-title">
+      <h2 id="sample-title">Try a sample document</h2>
+      <p class="quiet">Download the four-page Cedar Grove handbook in any format, then upload it. Select a question to fill the chat box.</p>
+      <div class="downloads" aria-label="Download the sample handbook">
+        <a href="/api/samples/pdf" download>PDF</a>
+        <a href="/api/samples/txt" download>TXT</a>
+        <a href="/api/samples/md" download>Markdown</a>
+        <a href="/api/samples/docx" download>DOCX</a>
+      </div>
+      <button class="secondary sample-question" type="button">Which team can approve emergency access to the building after normal hours?</button>
+      <small class="quiet">Expected: Night Operations Desk · PDF page 2</small>
+      <button class="secondary sample-question" type="button">Who approves requests to keep a borrowed laptop for longer?</button>
+      <small class="quiet">Expected: Equipment Services · PDF page 3</small>
+      <button class="secondary sample-question" type="button">How much does a replacement employee badge cost?</button>
+      <small class="quiet">Expected: No supported answer found</small>
+    </section>
+  </aside>
+</div>
+<dialog id="upload-dialog" aria-labelledby="upload-title">
+  <form id="upload">
+    <div class="dialog-head"><h2 id="upload-title">Upload a document</h2><button class="secondary" id="close" type="button" aria-label="Close upload">Close</button></div>
+    <label for="file">PDF, TXT, Markdown, or DOCX</label>
+    <input name="file" id="file" type="file" accept=".pdf,.txt,.md,.docx" required>
+    <label><input id="ocr" type="checkbox" checked> Use English OCR for scanned PDFs on macOS</label>
+    <button class="primary" id="index">Index document</button>
+    <p class="quiet" id="upload-status" role="status"></p>
+  </form>
+</dialog>
+<script>
+const get = id => document.getElementById(id);
+const themeToggle = get('theme-toggle');
+function updateThemeToggle() {
+  themeToggle.setAttribute('aria-checked', String(document.documentElement.dataset.theme === 'dark'));
+}
+themeToggle.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('hybrid-rag-theme', next); } catch {}
+  updateThemeToggle();
+});
+prefersDark.addEventListener('change', () => {
+  if (!savedTheme()) applyTheme();
+  updateThemeToggle();
+});
+updateThemeToggle();
+const dialog = get('upload-dialog'), upload = get('upload'), question = get('question');
+const chat = get('chat'), sources = get('sources');
+let documentId = null;
+let busy = false;
+function updateControls() {
+  get('open').disabled = busy;
+  question.disabled = get('send').disabled = get('overview').disabled = busy || !documentId;
+}
+async function post(url, body, headers = {}) {
+  const response = await fetch(url, {method:'POST', body, headers:{'X-RAG-Workspace':'pdf', ...headers}});
+  const result = await response.json();
+  if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Check your input and try again.');
+  return result;
+}
+function turn(text, user = false) {
+  const row = document.createElement('div');
+  row.className = user ? 'turn user' : 'turn';
+  row.textContent = text;
+  chat.append(row);
+  return row;
+}
+function sourceLink(citation) {
+  const link = document.createElement('a');
+  link.href = citation.url;
+  link.textContent = citation.label;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  return link;
+}
+get('open').onclick = () => dialog.showModal();
+get('close').onclick = () => dialog.close();
+dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+upload.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (busy) return;
+  const data = new FormData(upload);
+  data.set('ocr', String(get('ocr').checked));
+  busy = true;
+  updateControls();
+  const fields = ['file', 'ocr', 'close', 'index'].map(get);
+  fields.forEach(field => field.disabled = true);
+  const status = get('upload-status');
+  status.textContent = 'Reading and indexing the document…';
+  try {
+    const result = await post('/api/documents', data);
+    documentId = result.id;
+    const pages = result.format === 'pdf' ? ` · ${result.text_pages}/${result.pages} pages indexed` : '';
+    const ocr = result.ocr_pages ? ` · ${result.ocr_pages} OCR` : '';
+    const skipped = result.unreadable_pages.length ? ` · Unreadable pages: ${result.unreadable_pages.join(', ')}` : '';
+    get('document').textContent = result.name + pages + ocr + skipped;
+    chat.replaceChildren();
+    turn('Document indexed. Ask a question or request an overview.');
+    sources.replaceChildren();
+    get('evidence-status').textContent = 'Quotes from the latest answer appear here.';
+    get('status').textContent = status.textContent = '';
+    get('file').value = '';
+    dialog.close();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    fields.forEach(field => field.disabled = false);
+    busy = false;
+    updateControls();
+    if (!dialog.open) question.focus();
+  }
+});
+for (const example of document.querySelectorAll('.sample-question')) {
+  example.addEventListener('click', () => {
+    question.value = example.textContent;
+    if (question.disabled && !busy) dialog.showModal();
+    else if (!question.disabled) question.focus();
+  });
+}
+get('overview').onclick = () => {
+  question.value = 'What is this document about?';
+  get('ask').requestSubmit();
+};
+get('ask').addEventListener('submit', async event => {
+  event.preventDefault();
+  const value = question.value.trim();
+  if (!documentId || !value || busy) return;
+  busy = true;
+  updateControls();
+  turn(value, true);
+  question.value = '';
+  sources.replaceChildren();
+  get('evidence-status').textContent = 'Waiting for verified citations…';
+  get('status').textContent = 'Searching and verifying the answer…';
+  try {
+    const result = await post(`/api/documents/${documentId}/ask`,
+      JSON.stringify({question:value}), {'Content-Type':'application/json'});
+    if (!result.citations.length) {
+      turn('No supported answer found.');
+      get('evidence-status').textContent = 'No verified citations for this question.';
+      return;
+    }
+    const answer = turn('');
+    const items = result.mode === 'overview' ? document.createElement('ul') : answer;
+    if (items !== answer) answer.append(items);
+    for (const citation of result.citations) {
+      const claim = document.createElement(items === answer ? 'p' : 'li');
+      claim.textContent = citation.claim;
+      items.append(claim);
+      const card = document.createElement('article');
+      card.className = 'source';
+      const quote = document.createElement('blockquote');
+      quote.textContent = citation.extraction === 'ocr' ? 'OCR text · ' + citation.quote : citation.quote;
+      card.append(sourceLink(citation), quote);
+      sources.append(card);
+    }
+    get('evidence-status').textContent = 'Evidence for the latest answer.';
+  } catch (error) {
+    turn(error.message);
+    get('evidence-status').textContent = 'The request did not finish.';
+  } finally {
+    get('status').textContent = '';
+    busy = false;
+    updateControls();
+    question.focus();
+  }
+});
+</script>
+</html>

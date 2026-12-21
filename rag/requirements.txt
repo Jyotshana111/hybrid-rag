@@ -1,3 +1,12 @@
 pinecone>=6,<8
 cohere>=5,<6
 sentence-transformers
+
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.22
+pypdf>=5
+pypdfium2
+Pillow
+pyobjc-framework-Vision; sys_platform == "darwin"
+python-docx>=1.2
