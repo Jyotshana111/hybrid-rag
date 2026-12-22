@@ -41,6 +41,8 @@ parser.add_argument(
 )
 parser.add_argument("--literal-query", action="store_true", help="Use the question without policy-specific rewrites")
 parser.add_argument("--overview", action="store_true", help="Summarize sampled document passages with citations")
+parser.add_argument("--search-query", help="Override retrieval text while keeping the original answer question")
+parser.add_argument("--verify-context", action="store_true", help="Check adjacent source context when a quote is inconclusive")
 args = parser.parse_args()
 if args.overview and (args.prompt_version != "baseline" or not args.hosted_state):
     parser.error("--overview requires a hosted document snapshot and the baseline prompt")
@@ -245,7 +247,7 @@ for question in args.questions:
     search_question = question if args.literal_query or args.overview else policy_search_question(question)
     if search_question != question:
         log(f"Policy search question: {search_question}")
-    sources = overview_sources() if args.overview else retrieve(search_question)
+    sources = overview_sources() if args.overview else retrieve(args.search_query or search_question)
     for rank, key in enumerate(sources, start=1):
         log(f"  {rank}. {docs[key]['section']} — {docs[key]['source']}")
     if extractive and not sources:
@@ -381,6 +383,17 @@ for question in args.questions:
 
                 scores = verifier.predict([(quote, claim)])[0]
                 verdict = labels[int(scores.argmax())]
+                if verdict == "neutral" and args.verify_context:
+                    # An exact quote can refer to a subject introduced in preceding sentences.
+                    start = passage.index(quote)
+                    earlier = list(re.finditer(r"[.!?]\s+|\n\n", passage[:start]))
+                    boundary = earlier[-3].end() if len(earlier) >= 3 else 0
+                    expanded = passage[boundary:start + len(quote)].strip()
+                    if expanded != quote and len(expanded) <= 600:
+                        scores = verifier.predict([(expanded, claim)])[0]
+                        verdict = labels[int(scores.argmax())]
+                        if verdict == "entailment":
+                            quote = expanded
                 if verdict != "entailment":
                     log(f"DROP: {verdict} — {claim}")
                     continue

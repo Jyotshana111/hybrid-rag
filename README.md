@@ -12,21 +12,7 @@ Hybrid RAG combines keyword and semantic search, reranks the evidence against th
 
 ## 2. Architecture
 
-```mermaid
-flowchart LR
-    A[Upload document] --> B[Extract and chunk text]
-    B --> C[Local BM25 index]
-    B --> D[MiniLM embeddings in Pinecone]
-    Q[Ask a question] --> C
-    Q --> D
-    C --> E[Reciprocal rank fusion]
-    D --> E
-    E --> F[Cohere Rerank]
-    F --> G[Qwen via Ollama]
-    G --> H[Quote and entailment checks]
-    H --> I[Answer and verified sources]
-    H --> J[Abstention]
-```
+![Hybrid RAG architecture from document ingestion and hybrid retrieval through reranking, answer verification, and abstention](docs/architecture.png)
 
 1. **Chunk and index.** Ingestion splits Markdown by heading and keeps the original passage text, a stable chunk ID, and source line ranges. Hosted MiniLM ingestion further splits long sections at up to 200 MiniLM tokens, preferring paragraph breaks. BM25 indexes the same passages and preserves identifiers such as `BA-908`. MiniLM creates the dense embeddings, which the hosted path uploads to Pinecone.
 2. **Retrieve and fuse.** BM25 and dense search each return up to 20 candidates. Reciprocal rank fusion combines the two lists using their rank positions and deduplicates by chunk ID.
@@ -57,7 +43,7 @@ flowchart LR
 
 ## 5. Setup and run
 
-From the repository root, create the environment with Python 3.13. Install Ollama, start it, and pull Qwen for the web demo. Pull Gemma for the evidence-mode CLI demos.
+From the repository root, create the environment with Python 3.13. Install Ollama, start it, and pull Qwen for answer generation and Gemma for the web agent’s evidence assessment and evidence-mode CLI demos.
 
 ```sh
 python3.13 -m venv .venv-rag
@@ -91,6 +77,25 @@ Open [the document workspace](http://127.0.0.1:8000/). Local retrieval in the CL
 | How much does a replacement employee badge cost? | `No supported answer found.` |
 
 **Summarize this document** samples up to five pages or text locations and verifies each summary claim. The OCR checkbox enables English Apple Vision OCR on macOS for pages without selectable text.
+
+### Why Agentic?
+
+The web app checks whether the verified claims answer the original question before returning them. Explicit multi-part questions are searched and verified clause by clause. If verified evidence is insufficient, the agent can rewrite the retrieval query and search the same document once more per part. The original question still guides answer generation and the evidence assessment.
+
+```text
+Question
+  → Hybrid search (BM25 keyword search + Pinecone vector search)
+  → Merge rankings with reciprocal rank fusion (RRF)
+  → Rerank passages with Cohere
+  → Draft claims and check quote matching and entailment
+  → Assess the verified evidence against the original question
+      ├─ Sufficient evidence → Answer with verified citations
+      ├─ Ambiguous question → Ask for clarification when claims are available
+      ├─ Retry warranted → Rewrite the search query and repeat hybrid search once
+      └─ Insufficient evidence when no retry remains → Abstain
+```
+
+The handbook’s laptop-extension question returned a verified answer after one search. The badge-price question triggered a retry and then abstained because the handbook never states a price. The sources panel shows the decision trace. The CLI retains its fixed retrieval modes for comparison, and document overviews use their separate sampling path.
 
 ## 7. API endpoints
 

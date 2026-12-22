@@ -208,8 +208,8 @@ get('ask').addEventListener('submit', async event => {
     const result = await post(`/api/documents/${documentId}/ask`,
       JSON.stringify({question:value}), {'Content-Type':'application/json'});
     if (!result.citations.length) {
-      turn('No supported answer found.');
-      get('evidence-status').textContent = 'No verified citations for this question.';
+      turn(result.clarification || result.unresolved?.join(' ') || 'No supported answer found.');
+      get('evidence-status').textContent = result.trace?.join(' → ') || 'No verified citations for this question.';
       return;
     }
     const answer = turn('');
@@ -226,7 +226,8 @@ get('ask').addEventListener('submit', async event => {
       card.append(sourceLink(citation), quote);
       sources.append(card);
     }
-    get('evidence-status').textContent = 'Evidence for the latest answer.';
+    for (const note of result.unresolved || []) turn(note);
+    get('evidence-status').textContent = result.trace?.join(' → ') || 'Evidence for the latest answer.';
   } catch (error) {
     turn(error.message);
     get('evidence-status').textContent = 'The request did not finish.';
