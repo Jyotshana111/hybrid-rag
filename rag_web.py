@@ -1,4 +1,4 @@
-"""Local document workspace backed by the existing hosted Hybrid RAG pipeline."""
+"""Local document workspace backed by the existing hosted Agentic Hybrid RAG pipeline."""
 import hashlib
 from contextlib import closing
 from html import escape
@@ -40,7 +40,7 @@ FORMATS = {".pdf", ".txt", ".md", ".docx"}
 OCR_PAGE_TIMEOUT = 30
 OCR_DOCUMENT_TIMEOUT = 120
 PDF_RENDER_LOCK = Lock()
-app = FastAPI(title="Hybrid RAG document workspace")
+app = FastAPI(title="Agentic Hybrid RAG document workspace")
 
 
 class Question(BaseModel):

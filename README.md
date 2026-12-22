@@ -8,11 +8,11 @@ Engineers answering a support ticket, diagnosing an incident, or onboarding to a
 
 A document Q&A system has two jobs. First, it must retrieve passages that match both the terminology and the intent of the question. Then it must produce an answer whose claims can be checked against those passages. A plausible answer based on a related runbook can send an engineer down the wrong path, especially when the documents omit a prerequisite or describe a different environment.
 
-Hybrid RAG combines keyword and semantic search, reranks the evidence against the question, and verifies each accepted claim against a supporting quote. It links answers back to the source and abstains when no claim passes verification.
+Agentic Hybrid RAG combines keyword and semantic search, reranks the evidence against the question, and verifies each accepted claim against a supporting quote. It links answers back to the source and abstains when no claim passes verification.
 
 ## 2. Architecture
 
-![Hybrid RAG architecture from document ingestion and hybrid retrieval through reranking, answer verification, and abstention](docs/architecture.png)
+![Agentic Hybrid RAG architecture from document ingestion and hybrid retrieval through reranking, answer verification, and abstention](docs/architecture.png)
 
 1. **Chunk and index.** Ingestion splits Markdown by heading and keeps the original passage text, a stable chunk ID, and source line ranges. Hosted MiniLM ingestion further splits long sections at up to 200 MiniLM tokens, preferring paragraph breaks. BM25 indexes the same passages and preserves identifiers such as `BA-908`. MiniLM creates the dense embeddings, which the hosted path uploads to Pinecone.
 2. **Retrieve and fuse.** BM25 and dense search each return up to 20 candidates. Reciprocal rank fusion combines the two lists using their rank positions and deduplicates by chunk ID.
