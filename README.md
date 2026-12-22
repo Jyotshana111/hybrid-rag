@@ -1,6 +1,6 @@
-# Hybrid RAG
+# Agentic Hybrid RAG
 
-Hybrid RAG is a local document Q&A workspace for policy and operations documents. Upload a PDF, TXT, Markdown, or DOCX file, ask a question, and inspect the evidence behind the answer.
+Agentic Hybrid RAG is a local document Q&A workspace for policy and operations documents. Upload a PDF, TXT, Markdown, or DOCX file, ask a question, and inspect the evidence behind the answer.
 
 ## 1. Technical problem
 
@@ -74,6 +74,7 @@ Open [the document workspace](http://127.0.0.1:8000/). Local retrieval in the CL
 | --- | --- |
 | Which team can approve emergency access to the building after normal hours? | Night Operations Desk, page 2 |
 | Who approves requests to keep a borrowed laptop for longer? | Equipment Services, page 3 |
+| Who approves a laptop loan extension, and where should I bring a borrowed laptop when returning it? | Equipment Services approves extensions. Return the laptop to the IT Asset Desk. Both citations point to page 3. |
 | How much does a replacement employee badge cost? | `No supported answer found.` |
 
 **Summarize this document** samples up to five pages or text locations and verifies each summary claim. The OCR checkbox enables English Apple Vision OCR on macOS for pages without selectable text.
