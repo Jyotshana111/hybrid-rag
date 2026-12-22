@@ -47,12 +47,12 @@ applyTheme();
     <section class="pipeline" aria-labelledby="pipeline-title">
       <h2 id="pipeline-title">RAG pipeline</h2>
       <ol>
-        <li>Extract, chunk, and index the upload</li>
-        <li>Split questions as needed and search with BM25 and Pinecone</li>
-        <li>Fuse rankings with RRF and rerank with Cohere</li>
-        <li>Draft claims and verify supporting quotes</li>
-        <li>Assess evidence, then answer with citations or clarify</li>
-        <li>Retry search once per part if needed, then abstain if unsupported</li>
+        <li>Document ingestion</li>
+        <li>Question splitting and hybrid search</li>
+        <li>Rank fusion and reranking</li>
+        <li>Claim and quote verification</li>
+        <li>Evidence assessment</li>
+        <li>Answer, clarify, retry, or abstain</li>
       </ol>
     </section>
   </aside>
